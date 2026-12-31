@@ -34,7 +34,19 @@ jobs:
           docker compose config --quiet
           sh -n docker-entrypoint.sh
 
+      - name: Read upstream commit pin
+        id: source
+        shell: bash
+        run: |
+          commit=$(awk -F= '/^ARG DISCORDINATOR_REF=/{print $2}' Dockerfile)
+          [[ $commit =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
       - name: Build and test
-        uses: ./.github/actions/build
+        uses: treyturner/gha/actions/container-build-test@4d78b0fc0e6c3c6f0921286f0200acec618d9df6
         with:
-          label: pr-${{ github.event.pull_request.number }}
+          image: discordinator:ci
+          cache-scope: discordinator
+          fresh: 'true'
+          upstream-commit: ${{ steps.source.outputs.commit }}
+          test-path: tests/smoke.sh

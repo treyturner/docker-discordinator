@@ -44,34 +44,14 @@ runs:
           org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           org.opencontainers.image.revision=${{ github.sha }}
 
-    - name: Test bind patch and authentication
-      shell: bash -euo pipefail {0}
-      env:
-        IMAGE: local/discordinator:build
-      run: |
-        docker run --rm \
-          --mount "type=bind,src=$GITHUB_WORKSPACE/tests/bind-host.mjs,dst=/tmp/bind-host.mjs,readonly" \
-          "$IMAGE" node /tmp/bind-host.mjs
-
-    - name: Check responder CLIs
-      shell: bash -euo pipefail {0}
-      env:
-        IMAGE: local/discordinator:build
-      run: |
-        docker run --rm "$IMAGE" sh -c 'node --version && codex --version && claude --version'
-
-    - name: Compute image references
+    - name: Smoke the image and compute references
       id: refs
       shell: bash -euo pipefail {0}
       env:
         LABEL: ${{ inputs.label }}
         REPOS: ${{ inputs.repos }}
       run: |
-        version="$(docker run --rm local/discordinator:build node --input-type=commonjs -p 'require("./package.json").version')"
-        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*)?$ ]]; then
-          echo '::error::Upstream package version must be a Docker-compatible semantic version'
-          exit 1
-        fi
+        version="$(bash tests/smoke.sh local/discordinator:build linux/amd64)"
         tag="${version}${LABEL:+-$LABEL}"
         if [[ ! "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
           echo '::error::Invalid image tag'

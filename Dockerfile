@@ -39,6 +39,12 @@ RUN mkdir -p /data/app /data/home && chown -R node:node /data
 ENV HOME=/data/home \
     DISCORDINATOR_APP_HOME=/data/app \
     DISCORDINATOR_BIND_HOST=0.0.0.0
+ARG PACKAGE_VERSION
+ARG WRAPPER_SOURCE
+ARG WRAPPER_REVISION
+LABEL org.opencontainers.image.version="${PACKAGE_VERSION}" \
+      org.opencontainers.image.source="${WRAPPER_SOURCE}" \
+      org.opencontainers.image.revision="${WRAPPER_REVISION}"
 EXPOSE 8787
 USER node
 WORKDIR /data/app

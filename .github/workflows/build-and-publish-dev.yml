@@ -1,4 +1,4 @@
-name: Build and publish dev
+name: Build and publish
 
 on:
   push:
@@ -16,41 +16,46 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-and-publish-dev
-  cancel-in-progress: false
-
 jobs:
-  build-and-publish-dev:
+  qualify:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.test.outputs.version }}
+      commit: ${{ steps.test.outputs.commit }}
+      attempt: ${{ steps.test.outputs.attempt }}
+      shipment: ${{ steps.test.outputs.shipment }}
+      checksum: ${{ steps.test.outputs.checksum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/build
+        id: test
+        with:
+          shipment: 'true'
+
+  deliver:
+    needs: qualify
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: build-and-publish-dev
+      queue: max
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: treyturner/gha/actions/container-publish@c9b19a30c540de36676f460f7f87ee61597fcb8e
         with:
-          persist-credentials: false
-
-      - name: Validate Compose and entrypoint
-        shell: bash -euo pipefail {0}
-        run: |
-          docker compose config --quiet
-          sh -n docker-entrypoint.sh
-
-      - name: Build and test
-        id: build
-        uses: ./.github/actions/build
-        with:
-          label: dev
-          repos: |
-            ghcr.io/treyturner/discordinator
-            forgejo.treyturner.info/treyturner/discordinator
-
-      - name: Publish
-        uses: ./.github/actions/publish
-        with:
-          forgejo-registry-token: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}
-          github-token: ${{ github.token }}
-          refs: ${{ steps.build.outputs.refs }}
+          mode: mutable
+          release-format: pinned-package
+          pin-argument: DISCORDINATOR_REF
+          upstream: DevL0rd/Discordinator
+          upstream-commit: ${{ needs.qualify.outputs.commit }}
+          expected-version: ${{ needs.qualify.outputs.version }}
+          cache-scope: discordinator
+          test-path: tests/smoke.sh
+          producer-attempt: ${{ needs.qualify.outputs.attempt }}
+          shipment-id: ${{ needs.qualify.outputs.shipment }}
+          receipt-sha256: ${{ needs.qualify.outputs.checksum }}
+          forgejo-token: ${{ secrets.FORGEJO_REGISTRY_TOKEN }}

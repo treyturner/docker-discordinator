@@ -113,29 +113,29 @@ The build fails if the patch no longer applies to a selected upstream ref.
 
 ## Build and publish pipeline
 
-The GitHub Actions workflows follow
-[codercom-images](https://github.com/treyturner/codercom-images/tree/main/.github):
+PRs and main builds use the same fresh Linux amd64 build and smoke checks.
+CI reads the upstream package version at the exact `DISCORDINATOR_REF` commit
+in the Dockerfile. It checks the actual checkout, OCI version label and
+installed package before accepting the bind, authentication and CLI tests.
+A fresh build pulls the current Node base and refreshes the Alpine and CLI
+packages. PRs have read-only access and do not publish.
 
-- **Build and test PR** builds changed container inputs and runs the bind,
-  authentication and responder CLI checks. It does not log in or publish.
-- **Build and publish dev** runs for container changes on `main`, or manually
-  from `main`. After tests pass, it publishes to
-  `ghcr.io/treyturner/discordinator` and
-  `forgejo.treyturner.info/treyturner/discordinator`.
-- **Promote dev image** runs manually from `main`. Enter the upstream version
-  (for example `2.0.0`) to promote `2.0.0-dev` to `2.0.0` and `latest` in both
-  registries without rebuilding. Promotion verifies that both source manifests
-  match and uses their resolved digests.
+On changes to container inputs or a manual run from `main`, a separate job
+copies the tested index to GHCR and Forgejo. The reviewed pin on current
+`main` determines release eligibility because upstream has no release tags.
+Update the full commit in the Dockerfile to select a different revision.
 
-The build reads the upstream version from `package.json` inside the built image;
-it does not use this wrapper repository's tags. Dev tags append `-dev`, such as
-`2.0.0-dev`. Rebuilding the same upstream version replaces that dev tag.
-Update `DISCORDINATOR_REF` in the Dockerfile to select newer upstream source.
-Builds use `linux/amd64`, pull current base images and disable layer caching to
-refresh the latest responder CLIs and Alpine packages.
+- A run-specific candidate and the version's dev tag (such as `2.0.0-dev`)
+  must agree across both registries. Prerelease builds stop here.
+- A numeric version like `2.0.0` automatically refreshes its release tag,
+  including rebuilds of the same version.
+- Both release tags must agree before `latest` can move. A higher published
+  numeric version in either registry prevents a downgrade.
+
+Rerun a failed delivery job to retry missing writes from the retained
+shipment. If a newer build supersedes it, use the newer build.
 
 Set the repository Actions secret `FORGEJO_REGISTRY_TOKEN` to a Forgejo token
 with package write access for `treyturner`. GHCR uses the workflow's built-in
 `GITHUB_TOKEN` with `packages: write`. If the GHCR package already exists, grant
-this repository Actions access to it. Workflow action versions are pinned to
-the same commit SHAs as the reference pipeline.
+this repository Actions access to it.

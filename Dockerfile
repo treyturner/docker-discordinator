@@ -11,6 +11,7 @@ RUN git init . \
     && git remote add origin https://github.com/DevL0rd/Discordinator.git \
     && git fetch --depth=1 origin "${DISCORDINATOR_REF}" \
     && git checkout --detach FETCH_HEAD \
+    && git rev-parse HEAD > /tmp/upstream-commit \
     && rm -rf .git
 COPY patches/configurable-bind-host.patch /tmp/configurable-bind-host.patch
 RUN git apply --check /tmp/configurable-bind-host.patch \
@@ -30,6 +31,7 @@ RUN npm install --global "@openai/codex@${CODEX_VERSION}" "@anthropic-ai/claude-
     && npm cache clean --force
 
 # Keep build dependencies: connecting Claude's plugin rebuilds upstream sources.
+COPY --from=build /tmp/upstream-commit /usr/share/upstream-commit
 COPY --from=build --chown=node:node /opt/discordinator /opt/discordinator
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN mkdir -p /data/app /data/home && chown -R node:node /data
@@ -37,6 +39,12 @@ RUN mkdir -p /data/app /data/home && chown -R node:node /data
 ENV HOME=/data/home \
     DISCORDINATOR_APP_HOME=/data/app \
     DISCORDINATOR_BIND_HOST=0.0.0.0
+ARG PACKAGE_VERSION
+ARG WRAPPER_SOURCE
+ARG WRAPPER_REVISION
+LABEL org.opencontainers.image.version="${PACKAGE_VERSION}" \
+      org.opencontainers.image.source="${WRAPPER_SOURCE}" \
+      org.opencontainers.image.revision="${WRAPPER_REVISION}"
 EXPOSE 8787
 USER node
 WORKDIR /data/app

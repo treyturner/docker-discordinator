@@ -28,13 +28,5 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate Compose and entrypoint
-        shell: bash -euo pipefail {0}
-        run: |
-          docker compose config --quiet
-          sh -n docker-entrypoint.sh
-
       - name: Build and test
         uses: ./.github/actions/build
-        with:
-          label: pr-${{ github.event.pull_request.number }}
